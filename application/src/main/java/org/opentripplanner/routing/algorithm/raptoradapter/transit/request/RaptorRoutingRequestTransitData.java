@@ -35,9 +35,9 @@ import org.opentripplanner.transit.model.network.grouppriority.TransitGroupPrior
 import org.opentripplanner.utils.time.ServiceDateUtils;
 
 /**
- * This is the data provider for the Range Raptor search engine. It uses data from the RaptorTransitData,
- * but filters it by dates and modes per request. Transfer durations are pre-calculated per request
- * based on walk speed.
+- This is the data provider for the Range Raptor search engine. It uses data from the RaptorTransitData,
+- but filters it by dates and modes per request. Transfer durations are pre-calculated per request
+- based on walk speed.
  */
 public class RaptorRoutingRequestTransitData implements RaptorTransitDataProvider<TripSchedule> {
 
@@ -46,17 +46,17 @@ public class RaptorRoutingRequestTransitData implements RaptorTransitDataProvide
   private final ConstrainedTransferService transferService;
 
   /**
-   * Active route indices by stop index
+- Active route indices by stop index
    */
   private final List<int[]> activeTripPatternsPerStop;
 
   /**
-   * Trip patterns by route index
+- Trip patterns by route index
    */
   private final List<TripPatternForDates> patternIndex;
 
   /**
-   * Transfers by stop index
+- Transfers by stop index
    */
   private final RaptorTransferIndex transferIndex;
 
@@ -110,9 +110,14 @@ public class RaptorRoutingRequestTransitData implements RaptorTransitDataProvide
       p -> p.route().getAgency().getId()
     );
 
+    double[] crowdingByPatternAndHour = estimateCrowdingByPatternAndHour(this.patternIndex);
+    double crowdingWeight = 0.5;
+
     this.generalizedCostCalculator = CostCalculatorFactory.createCostCalculator(
       mcCostParams,
-      raptorTransitData.getStopBoardAlightTransferCosts()
+      raptorTransitData.getStopBoardAlightTransferCosts(),
+      crowdingByPatternAndHour,
+      crowdingWeight
     );
 
     this.slackProvider = new DefaultSlackProvider(
@@ -147,6 +152,58 @@ public class RaptorRoutingRequestTransitData implements RaptorTransitDataProvide
     this.validTransitDataEndTime = original.validTransitDataEndTime;
     this.generalizedCostCalculator = newCostCalculator;
     this.slackProvider = original.slackProvider();
+  }
+
+  private static double[] estimateCrowdingByPatternAndHour(List<TripPatternForDates> patterns) {
+    int maxPatternIdx = 0;
+    for (TripPatternForDates p : patterns) {
+      int idx = p.getTripPattern().patternIndex();
+      if (idx > maxPatternIdx) {
+        maxPatternIdx = idx;
+      }
+    }
+    double[] result = new double[(maxPatternIdx + 1) * 24];
+
+    for (TripPatternForDates pattern : patterns) {
+      int patternIdx = pattern.getTripPattern().patternIndex();
+      int[] countsByHour = new int[24];
+      int tripCount = pattern.numberOfTripSchedules();
+
+      for (int t = 0; t < tripCount; t++) {
+        int depSec = pattern.departureTime(0, t);
+        int secOfDay = Math.floorMod(depSec, 86400);
+        int hour = secOfDay / 3600;
+        countsByHour[hour]++;
+      }
+
+      int maxCount = 0;
+      for (int c : countsByHour) {
+        if (c > maxCount) {
+          maxCount = c;
+        }
+      }
+
+      for (int hour = 0; hour < 24; hour++) {
+        double freqRatio = maxCount > 0 ? (double) countsByHour[hour] / maxCount : 0.0;
+        double peak = peakFactor(hour);
+        double score = 0.6 * peak + 0.4 * freqRatio;
+        result[patternIdx * 24 + hour] = Math.max(0.0, Math.min(1.0, score));
+      }
+    }
+    return result;
+  }
+
+  private static double peakFactor(int hour) {
+    if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19)) {
+      return 1.0;
+    }
+    if (hour >= 10 && hour <= 16) {
+      return 0.5;
+    }
+    if (hour >= 20 && hour <= 22) {
+      return 0.4;
+    }
+    return 0.15;
   }
 
   @Override
