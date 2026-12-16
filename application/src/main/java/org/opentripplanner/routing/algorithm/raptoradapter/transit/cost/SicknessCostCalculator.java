@@ -21,11 +21,11 @@ import org.opentripplanner.routing.algorithm.raptoradapter.transit.TripSchedule;
 class SicknessCostCalculator<T extends DefaultTripSchedule> implements RaptorCostCalculator<T> {
 
   // ===== 重み（仮の値） =====
-  static final double ALPHA_CURVE = 1.0;
+  static final double ALPHA_CURVE = 2.0;
   static final double ALPHA_SIGNAL = 1.0;
-  static final double ALPHA_STOP = 1.0;
+  static final double ALPHA_STOP = 0.8;
   /** 酔い1点を、何秒の遠回りと同じとみなすか */
-  static final double BETA_SECONDS = 10.0;
+  static final double BETA_SECONDS = 20.0;
   /** これより短い区間（km）は計算しない（0で割るのを防ぐ） */
   static final double MIN_LENGTH_KM = 0.05;
   // =========================
