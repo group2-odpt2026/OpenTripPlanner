@@ -38,6 +38,15 @@ public final class PatternRideC2<T extends RaptorTripSchedule> extends AbstractP
         : l.compareC1(r));
   }
 
+  public static <T extends RaptorTripSchedule> ParetoComparator<PatternRideC2<T>> comparatorC1AndC2(
+    DominanceFunction dominanceFunctionC2
+  ) {
+    return (l, r) ->
+      l.compareArrivalTime(r) ||
+      l.compareC1(r) ||
+      dominanceFunctionC2.leftDominateRight(l.c2, r.c2);
+  }
+
   public final int c2() {
     return c2;
   }

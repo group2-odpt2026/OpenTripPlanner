@@ -80,6 +80,11 @@ public final class PathParetoSetComparators {
           c2Comp
         );
       };
+      case USE_C1_AND_C2 -> switch (timeConfig) {
+        case USE_TIMETABLE -> comparatorTimetableAndC1AndC2(c2Comp);
+        case USE_ARRIVAL_TIME -> comparatorWithC1AndC2(c2Comp);
+        case USE_DEPARTURE_TIME -> comparatorDepartureTimeAndC1AndC2(c2Comp);
+      };
     };
   }
 

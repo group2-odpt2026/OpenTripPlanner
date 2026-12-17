@@ -27,6 +27,8 @@ import org.opentripplanner.raptor.spi.RaptorConstants;
 import org.opentripplanner.raptor.spi.RaptorCostConverter;
 import org.opentripplanner.raptor.spi.RaptorTripSchedule;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.performance.PerformanceTimersForRaptor;
+import org.opentripplanner.routing.algorithm.raptoradapter.transit.cost.BurdenC2Calculator;
+import org.opentripplanner.routing.algorithm.raptoradapter.transit.cost.BurdenConfig;
 import org.opentripplanner.routing.api.request.DebugEventType;
 import org.opentripplanner.routing.api.request.RouteRequest;
 import org.opentripplanner.routing.api.request.framework.CostLinearFunction;
@@ -144,6 +146,9 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
 
       if (pt.isRelaxTransitGroupPrioritySet()) {
         mapRelaxTransitGroupPriority(mcBuilder, pt);
+      } else if (BurdenConfig.get().isPareto()) {
+        // 酔い・混雑を c2 に入れて、探索中に別々に比べる（-Dburden.mode=pareto）
+        mcBuilder.withC2Calculator(BurdenC2Calculator.fromConfig());
       }
     });
 

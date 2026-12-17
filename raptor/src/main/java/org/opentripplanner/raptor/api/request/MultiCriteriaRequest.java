@@ -19,14 +19,24 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
   @Nullable
   private final RaptorTransitGroupPriorityCalculator transitPriorityCalculator;
 
+  @Nullable
+  private final RaptorC2Calculator c2Calculator;
+
   private MultiCriteriaRequest() {
     this.relaxC1 = RelaxFunction.NORMAL;
     this.transitPriorityCalculator = null;
+    this.c2Calculator = null;
   }
 
   public MultiCriteriaRequest(Builder<T> builder) {
     this.relaxC1 = Objects.requireNonNull(builder.relaxC1());
     this.transitPriorityCalculator = builder.transitPriorityCalculator();
+    this.c2Calculator = builder.c2Calculator();
+    if (transitPriorityCalculator != null && c2Calculator != null) {
+      throw new IllegalArgumentException(
+        "transit-group-priority and a c2-calculator can not be used at the same time, both use c2."
+      );
+    }
   }
 
   public static <S extends RaptorTripSchedule> Builder<S> of() {
@@ -57,6 +67,13 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
     return Optional.ofNullable(transitPriorityCalculator);
   }
 
+  /**
+   * An extra accumulated criterion compared in the pareto set, see {@link RaptorC2Calculator}.
+   */
+  public Optional<RaptorC2Calculator> c2Calculator() {
+    return Optional.ofNullable(c2Calculator);
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o) {
@@ -68,13 +85,14 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
     MultiCriteriaRequest<?> that = (MultiCriteriaRequest<?>) o;
     return (
       Objects.equals(relaxC1, that.relaxC1) &&
-      Objects.equals(transitPriorityCalculator, that.transitPriorityCalculator)
+      Objects.equals(transitPriorityCalculator, that.transitPriorityCalculator) &&
+      Objects.equals(c2Calculator, that.c2Calculator)
     );
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(relaxC1, transitPriorityCalculator);
+    return Objects.hash(relaxC1, transitPriorityCalculator, c2Calculator);
   }
 
   @Override
@@ -82,6 +100,7 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
     return ToStringBuilder.of(MultiCriteriaRequest.class)
       .addObj("relaxC1", relaxC1, RelaxFunction.NORMAL)
       .addObj("transitPriorityCalculator", transitPriorityCalculator)
+      .addObj("c2Calculator", c2Calculator)
       .toString();
   }
 
@@ -90,11 +109,13 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
     private final MultiCriteriaRequest<T> original;
     private RelaxFunction relaxC1;
     private RaptorTransitGroupPriorityCalculator transitPriorityCalculator;
+    private RaptorC2Calculator c2Calculator;
 
     public Builder(MultiCriteriaRequest<T> original) {
       this.original = original;
       this.relaxC1 = original.relaxC1;
       this.transitPriorityCalculator = original.transitPriorityCalculator;
+      this.c2Calculator = original.c2Calculator;
     }
 
     @Nullable
@@ -117,6 +138,16 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
       return this;
     }
 
+    @Nullable
+    public RaptorC2Calculator c2Calculator() {
+      return c2Calculator;
+    }
+
+    public Builder<T> withC2Calculator(RaptorC2Calculator value) {
+      c2Calculator = value;
+      return this;
+    }
+
     public MultiCriteriaRequest<T> build() {
       var newInstance = new MultiCriteriaRequest<T>(this);
       return original.equals(newInstance) ? original : newInstance;
@@ -127,6 +158,7 @@ public class MultiCriteriaRequest<T extends RaptorTripSchedule> {
       return ToStringBuilder.of(MultiCriteriaRequest.Builder.class)
         .addObj("relaxC1", relaxC1)
         .addObj("transitPriorityCalculator", transitPriorityCalculator)
+        .addObj("c2Calculator", c2Calculator)
         .toString();
     }
   }

@@ -6,6 +6,7 @@ import javax.annotation.Nullable;
 import org.opentripplanner.raptor.api.model.DominanceFunction;
 import org.opentripplanner.raptor.api.path.RaptorPath;
 import org.opentripplanner.raptor.api.request.MultiCriteriaRequest;
+import org.opentripplanner.raptor.api.request.RaptorC2Calculator;
 import org.opentripplanner.raptor.api.request.RaptorTransitGroupPriorityCalculator;
 import org.opentripplanner.raptor.api.view.ArrivalView;
 import org.opentripplanner.raptor.rangeraptor.context.SearchContext;
@@ -26,6 +27,7 @@ import org.opentripplanner.raptor.rangeraptor.multicriteria.arrivals.stop.StopAr
 import org.opentripplanner.raptor.rangeraptor.multicriteria.arrivals.stop.StopArrivalFactoryC2;
 import org.opentripplanner.raptor.rangeraptor.multicriteria.heuristic.HeuristicsProvider;
 import org.opentripplanner.raptor.rangeraptor.multicriteria.ride.AbstractPatternRide;
+import org.opentripplanner.raptor.rangeraptor.multicriteria.ride.C2CalculatorRideFactory;
 import org.opentripplanner.raptor.rangeraptor.multicriteria.ride.PatternRideC1;
 import org.opentripplanner.raptor.rangeraptor.multicriteria.ride.PatternRideC2;
 import org.opentripplanner.raptor.rangeraptor.multicriteria.ride.PatternRideFactory;
@@ -122,7 +124,7 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
 
   public ParetoComparator<RaptorPath<T>> createPathParetoComparator() {
     if (comparator == null) {
-      var c2Comp = isTransitPriority() ? dominanceFunctionC2() : null;
+      var c2Comp = isTransitPriority() || isC2Calculator() ? dominanceFunctionC2() : null;
       comparator = pathConfig.createPathParetoComparator(resolveCostConfig(), c2Comp);
     }
     return comparator;
@@ -141,6 +143,11 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
         state,
         createPatternRideC2Factory(),
         PatternRideC2.comparatorRelaxedC1IfC2IsOptimal(mcRequest().relaxC1(), dominanceFunctionC2())
+      );
+      case USE_C1_AND_C2 -> createTransitWorkerStrategy(
+        state,
+        createPatternRideC2Factory(),
+        PatternRideC2.comparatorC1AndC2(dominanceFunctionC2())
       );
       default -> throw new IllegalArgumentException("Not supported here: " + resolveCostConfig());
     };
@@ -178,9 +185,13 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
 
   private McStopArrivalFactory<T> createStopArrivalFactory() {
     if (stopArrivalFactory == null) {
-      this.stopArrivalFactory = isTransitPriority()
-        ? new StopArrivalFactoryC2<>()
-        : new StopArrivalFactoryC1<>();
+      if (isTransitPriority()) {
+        this.stopArrivalFactory = new StopArrivalFactoryC2<>();
+      } else if (isC2Calculator()) {
+        this.stopArrivalFactory = new StopArrivalFactoryC2<>(getC2Calculator());
+      } else {
+        this.stopArrivalFactory = new StopArrivalFactoryC1<>();
+      }
     }
     return stopArrivalFactory;
   }
@@ -223,6 +234,9 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
         mcRequest().relaxC1(),
         dominanceFunctionC2()
       );
+      case USE_C1_AND_C2 -> ArrivalParetoSetComparatorFactory.ofCompareC1AndC2(
+        dominanceFunctionC2()
+      );
       default -> throw new IllegalArgumentException();
     };
   }
@@ -245,13 +259,19 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
     if (isTransitPriority()) {
       return new TransitGroupPriorityRideFactory<>(getTransitGroupPriorityCalculator());
     }
-    throw new IllegalStateException("Only transit-priority uses c2.");
+    if (isC2Calculator()) {
+      return new C2CalculatorRideFactory<>();
+    }
+    throw new IllegalStateException("Only transit-priority and the c2-calculator use c2.");
   }
 
   @Nullable
   private DominanceFunction dominanceFunctionC2() {
     if (isTransitPriority()) {
       return getTransitGroupPriorityCalculator().dominanceFunction();
+    }
+    if (isC2Calculator()) {
+      return getC2Calculator().dominanceFunction();
     }
     return null;
   }
@@ -264,9 +284,20 @@ public class McRangeRaptorConfig<T extends RaptorTripSchedule> {
     return mcRequest().transitPriorityCalculator().isPresent();
   }
 
+  private RaptorC2Calculator getC2Calculator() {
+    return mcRequest().c2Calculator().orElseThrow();
+  }
+
+  private boolean isC2Calculator() {
+    return mcRequest().c2Calculator().isPresent();
+  }
+
   private ParetoSetCost resolveCostConfig() {
     if (isTransitPriority()) {
       return ParetoSetCost.USE_C1_RELAXED_IF_C2_IS_OPTIMAL;
+    }
+    if (isC2Calculator()) {
+      return ParetoSetCost.USE_C1_AND_C2;
     }
     return ParetoSetCost.USE_C1;
   }

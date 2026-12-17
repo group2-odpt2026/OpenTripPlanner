@@ -36,6 +36,16 @@ public class CostCalculatorFactory {
       calculator = new SicknessCostCalculator<>(calculator, sicknessData);
     }
 
+    // 混雑（-Dburden.crowding=on のときだけ）。c1 に足す
+    var burden = BurdenConfig.get();
+    if (burden.isCrowdingEnabled()) {
+      calculator = new BurdenCrowdingCostCalculator<>(
+        calculator,
+        burden.crowdingSource(),
+        burden.crowdingSeconds()
+      );
+    }
+
     return calculator;
   }
 }
