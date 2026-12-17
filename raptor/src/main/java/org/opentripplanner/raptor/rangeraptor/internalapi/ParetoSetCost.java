@@ -21,7 +21,12 @@ public enum ParetoSetCost {
    * the normal c1 comparison is used, and when comparing paths from different groups the relaxed
    * c1 comparison is used.
    */
-  USE_C1_RELAXED_IF_C2_IS_OPTIMAL;
+  USE_C1_RELAXED_IF_C2_IS_OPTIMAL,
+  /**
+   * Both c1 and c2 are used in the pareto function. A path is kept if it is better in at least
+   * one of them (or in time/transfers). The c2 dominance function decides what better means.
+   */
+  USE_C1_AND_C2;
 
   /// Return `true` if the c1 criteria is included in the pareto comparison.
   public boolean useC1() {
