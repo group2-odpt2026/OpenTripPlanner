@@ -20,11 +20,16 @@ import org.opentripplanner.routing.algorithm.raptoradapter.transit.TripSchedule;
  */
 class SicknessCostCalculator<T extends DefaultTripSchedule> implements RaptorCostCalculator<T> {
 
-  // ===== 重み（仮の値） =====
-  static final double ALPHA_CURVE = 2.0;
-  static final double ALPHA_SIGNAL = 1.0;
-  static final double ALPHA_STOP = 0.8;
-  /** 酔い1点を、何秒の遠回りと同じとみなすか */
+  // ===== 重み =====
+  // α＝その場所で揺れが起きる確率（実測：phyphoxで6回乗車、12/15〜12/21）。
+  // 1回あたりの揺れの強さは、種類によらず同じとみなす。
+  /** カーブ：通れば必ず曲がるので 1.0（急なカーブ＋ゆるいカーブ、build_hops.py の n_curve） */
+  static final double ALPHA_CURVE = 1.0;
+  /** 信号：87か所中37か所で停止（約43%） */
+  static final double ALPHA_SIGNAL = 0.43;
+  /** 途中のバス停：49か所中36か所で停車（約73%） */
+  static final double ALPHA_STOP = 0.73;
+  /** 酔い1点を、何秒の遠回りと同じとみなすか（仮。アンケートで決める） */
   static final double BETA_SECONDS = 20.0;
   /** これより短い区間（km）は計算しない（0で割るのを防ぐ） */
   static final double MIN_LENGTH_KM = 0.05;
