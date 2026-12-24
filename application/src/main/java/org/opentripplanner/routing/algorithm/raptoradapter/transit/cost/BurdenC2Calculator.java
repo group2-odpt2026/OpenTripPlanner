@@ -1,5 +1,6 @@
 package org.opentripplanner.routing.algorithm.raptoradapter.transit.cost;
 
+import java.time.LocalDate;
 import javax.annotation.Nullable;
 import org.opentripplanner.raptor.api.model.DominanceFunction;
 import org.opentripplanner.raptor.api.request.RaptorC2Calculator;
@@ -35,26 +36,33 @@ public final class BurdenC2Calculator implements RaptorC2Calculator {
   private final double sicknessStep;
   private final double crowdingStep;
 
+  /** 検索の基準日（混雑の平日／土日祝の判定に使う）。null なら平日 */
+  @Nullable
+  private final LocalDate searchDate;
+
   public BurdenC2Calculator(
     @Nullable SicknessData sickness,
     @Nullable CrowdingSource crowding,
     double sicknessStep,
-    double crowdingStep
+    double crowdingStep,
+    @Nullable LocalDate searchDate
   ) {
     this.sickness = sickness;
     this.crowding = crowding;
     this.sicknessStep = sicknessStep;
     this.crowdingStep = crowdingStep;
+    this.searchDate = searchDate;
   }
 
   /** 起動時の設定（{@link BurdenConfig}）から作る */
-  public static BurdenC2Calculator fromConfig() {
+  public static BurdenC2Calculator fromConfig(@Nullable LocalDate searchDate) {
     var config = BurdenConfig.get();
     return new BurdenC2Calculator(
       SicknessData.instance(),
       config.crowdingSource(),
       config.sicknessStep(),
-      config.crowdingStep()
+      config.crowdingStep(),
+      searchDate
     );
   }
 
@@ -71,7 +79,7 @@ public final class BurdenC2Calculator implements RaptorC2Calculator {
     int s = (c2 >>> 16) + (int) Math.round(sickness / sicknessStep);
     int c = c2 & MAX;
     if (crowding != null) {
-      double units = crowding.units(trip, trip.departure(boardStopPos), rideSec);
+      double units = crowding.units(trip, boardStopPos, alightPos, searchDate);
       c += (int) Math.round(units / crowdingStep);
     }
     return (Math.min(s, MAX) << 16) | Math.min(c, MAX);

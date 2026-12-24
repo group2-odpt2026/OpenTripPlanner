@@ -1,5 +1,7 @@
 package org.opentripplanner.routing.algorithm.raptoradapter.transit.cost;
 
+import java.time.LocalDate;
+import javax.annotation.Nullable;
 import org.opentripplanner.raptor.spi.RaptorCostCalculator;
 import org.opentripplanner.raptor.spi.RaptorCostConverter;
 import org.opentripplanner.raptor.spi.RaptorTransferConstraint;
@@ -16,14 +18,20 @@ class BurdenCrowdingCostCalculator<T extends DefaultTripSchedule> implements
   private final CrowdingSource crowding;
   private final double secondsPerUnit;
 
+  /** 検索の基準日（平日か土日祝かの判定に使う）。null なら平日 */
+  @Nullable
+  private final LocalDate searchDate;
+
   BurdenCrowdingCostCalculator(
     RaptorCostCalculator<T> delegate,
     CrowdingSource crowding,
-    double secondsPerUnit
+    double secondsPerUnit,
+    @Nullable LocalDate searchDate
   ) {
     this.delegate = delegate;
     this.crowding = crowding;
     this.secondsPerUnit = secondsPerUnit;
+    this.searchDate = searchDate;
   }
 
   @Override
@@ -65,12 +73,18 @@ class BurdenCrowdingCostCalculator<T extends DefaultTripSchedule> implements
       trip,
       toStopIndex
     );
+    // 降りたバス停と乗ったバス停の位置を探す（乗った時刻 = 降りた時刻 - 乗っていた時間）
     var pattern = trip.pattern();
     for (int alight = pattern.numberOfStopsInPattern() - 1; alight > 0; alight--) {
-      if (pattern.stopIndex(alight) == toStopIndex) {
-        int boardTime = trip.arrival(alight) - transitDuration;
-        double units = crowding.units(trip, boardTime, transitDuration);
-        return units > 0 ? cost + RaptorCostConverter.toRaptorCost(units * secondsPerUnit) : cost;
+      if (pattern.stopIndex(alight) != toStopIndex) {
+        continue;
+      }
+      int boardTime = trip.arrival(alight) - transitDuration;
+      for (int board = alight - 1; board >= 0; board--) {
+        if (trip.departure(board) == boardTime) {
+          double units = crowding.units(trip, board, alight, searchDate);
+          return units > 0 ? cost + RaptorCostConverter.toRaptorCost(units * secondsPerUnit) : cost;
+        }
       }
     }
     return cost;

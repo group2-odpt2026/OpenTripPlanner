@@ -1,5 +1,6 @@
 package org.opentripplanner.routing.algorithm.raptoradapter.transit.cost;
 
+import javax.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,16 +83,19 @@ public final class BurdenConfig {
   }
 
   private static volatile CrowdingSource crowdingSource;
+  private static volatile boolean crowdingInitialized = false;
 
-  /** 混雑の計算（ON のときだけ。1回だけ作って使い回す） */
+  /** 混雑の計算（ON のときだけ。1回だけ作って使い回す。表が無ければ null） */
+  @Nullable
   public CrowdingSource crowdingSource() {
     if (!isCrowdingEnabled()) {
       return null;
     }
-    if (crowdingSource == null) {
+    if (!crowdingInitialized) {
       synchronized (BurdenConfig.class) {
-        if (crowdingSource == null) {
+        if (!crowdingInitialized) {
           crowdingSource = CrowdingSource.fromSystemProperties();
+          crowdingInitialized = true;
         }
       }
     }

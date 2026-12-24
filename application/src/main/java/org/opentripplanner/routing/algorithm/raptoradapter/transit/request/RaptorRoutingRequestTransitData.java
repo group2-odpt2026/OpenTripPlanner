@@ -112,7 +112,8 @@ public class RaptorRoutingRequestTransitData implements RaptorTransitDataProvide
 
     this.generalizedCostCalculator = CostCalculatorFactory.createCostCalculator(
       mcCostParams,
-      raptorTransitData.getStopBoardAlightTransferCosts()
+      raptorTransitData.getStopBoardAlightTransferCosts(),
+      transitSearchTimeZero.toLocalDate()
     );
 
     this.slackProvider = new DefaultSlackProvider(

@@ -4,6 +4,7 @@ import static org.opentripplanner.raptor.api.request.Optimization.PARALLEL;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -54,6 +55,8 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
   private final ViaCoordinateTransferFactory viaTransferResolver;
   private final LookupStopIndexCallback lookUpStopIndex;
   private final LinkingContext linkingContext;
+  /** 検索の基準日（混雑の平日／土日祝の判定に使う） */
+  private final LocalDate searchDate;
 
   private RaptorRequestMapper(
     RouteRequest request,
@@ -61,6 +64,7 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
     Collection<? extends RaptorAccessEgress> accessPaths,
     Collection<? extends RaptorAccessEgress> egressPaths,
     long transitSearchTimeZeroEpocSecond,
+    LocalDate searchDate,
     @Nullable MeterRegistry meterRegistry,
     ViaCoordinateTransferFactory viaTransferResolver,
     LookupStopIndexCallback lookUpStopIndex,
@@ -71,6 +75,7 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
     this.accessPaths = Objects.requireNonNull(accessPaths);
     this.egressPaths = Objects.requireNonNull(egressPaths);
     this.transitSearchTimeZeroEpocSecond = transitSearchTimeZeroEpocSecond;
+    this.searchDate = searchDate;
     this.meterRegistry = meterRegistry;
     this.viaTransferResolver = Objects.requireNonNull(viaTransferResolver);
     this.lookUpStopIndex = Objects.requireNonNull(lookUpStopIndex);
@@ -94,6 +99,7 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
       accessPaths,
       egressPaths,
       transitSearchTimeZero.toEpochSecond(),
+      transitSearchTimeZero.toLocalDate(),
       meterRegistry,
       viaTransferResolver,
       lookUpStopIndex,
@@ -148,7 +154,7 @@ public class RaptorRequestMapper<T extends RaptorTripSchedule> {
         mapRelaxTransitGroupPriority(mcBuilder, pt);
       } else if (BurdenConfig.get().isPareto()) {
         // 酔い・混雑を c2 に入れて、探索中に別々に比べる（-Dburden.mode=pareto）
-        mcBuilder.withC2Calculator(BurdenC2Calculator.fromConfig());
+        mcBuilder.withC2Calculator(BurdenC2Calculator.fromConfig(searchDate));
       }
     });
 
