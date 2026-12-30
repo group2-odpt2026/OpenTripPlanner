@@ -29,8 +29,29 @@ class SicknessCostCalculator<T extends DefaultTripSchedule> implements RaptorCos
   static final double ALPHA_SIGNAL = 0.43;
   /** 途中のバス停：49か所中36か所で停車（約73%） */
   static final double ALPHA_STOP = 0.73;
-  /** 酔い1点を、何秒の遠回りと同じとみなすか（仮。アンケートで決める） */
-  static final double BETA_SECONDS = 20.0;
+  /**
+   * 酔い1点を、何秒の遠回りと同じとみなすか。起動時に {@code -Dsickness.beta=秒} で変えられる（初期値 20）。
+   * 0 にすると酔いのコストは足さない（c2 の比べ方には影響しない）。
+   */
+  static final double BETA_SECONDS = readBeta();
+
+  private static double readBeta() {
+    String v = System.getProperty("sickness.beta", "20");
+    try {
+      double b = Double.parseDouble(v.trim());
+      if (b >= 0 && Double.isFinite(b)) {
+        return b;
+      }
+    } catch (NumberFormatException ignore) {
+      // 下で初期値に戻す
+    }
+    org.slf4j.LoggerFactory.getLogger(SicknessCostCalculator.class).warn(
+      "sickness.beta の値が使えないので 20 にします: {}",
+      v
+    );
+    return 20.0;
+  }
+
   /** これより短い区間（km）は計算しない（0で割るのを防ぐ） */
   static final double MIN_LENGTH_KM = 0.05;
   // =========================
