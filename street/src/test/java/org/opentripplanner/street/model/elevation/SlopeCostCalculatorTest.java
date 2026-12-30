@@ -94,8 +94,8 @@ class SlopeCostCalculatorTest {
    */
   @Test
   void effectiveWalkFactorPenalisesGenuineSteepProfile() {
-    var steep = SlopeCostCalculator.getSlopeCosts(STEEP_ELEVATION_PROFILE);
-    var flat = SlopeCostCalculator.getSlopeCosts(flatProfile());
+    var steep = SlopeCostCalculator.getSlopeCosts(STEEP_ELEVATION_PROFILE, 8.0);
+    var flat = SlopeCostCalculator.getSlopeCosts(flatProfile(), 8.0);
     assertThat(steep.effectiveWalkFactor).isGreaterThan(flat.effectiveWalkFactor);
   }
 
